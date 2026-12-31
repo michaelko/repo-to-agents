@@ -16,6 +16,8 @@ The tool is intentionally dependency-light: no runtime dependencies, predictable
 - Provides `--check` for CI drift detection.
 - Refuses to overwrite existing unmarked files unless `--force` is used.
 
+For Node.js commands, a supported `packageManager` declaration in `package.json` takes precedence. Otherwise, the inspector checks the repository root for `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb` or `bun.lock`, then `package-lock.json`, in that order. Without a recognized lockfile it defaults to npm.
+
 ## Installation
 
 ```sh

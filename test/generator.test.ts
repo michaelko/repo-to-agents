@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { generateAgents } from "../src/generator";
@@ -27,6 +29,39 @@ describe("generateAgents", () => {
     assert.ok(first.includes("`pnpm test`"));
     assert.ok(first.includes("`.github/workflows/ci.yml`"));
   });
+
+  for (const [lockfile, manager, build] of [
+    ["package-lock.json", "npm", "npm run build"],
+    ["pnpm-lock.yaml", "pnpm", "pnpm build"],
+    ["yarn.lock", "yarn", "yarn build"],
+    ["bun.lock", "bun", "bun run build"],
+    ["bun.lockb", "bun", "bun run build"]
+  ]) {
+    it(`uses ${lockfile} for commands unless packageManager is set`, async (t) => {
+      const root = await mkdtemp(path.join(tmpdir(), "repo-to-agents-lock-"));
+      t.after(() => rm(root, { recursive: true, force: true }));
+      const manifest = path.join(root, "package.json");
+      const pkg = { name: "fixture-lockfile", scripts: { build: "tsc" } };
+      await writeFile(manifest, JSON.stringify(pkg));
+      await writeFile(path.join(root, lockfile), "");
+
+      const inferred = await inspectRepository(root);
+      assert.equal(inferred.packageJson?.packageManager?.name, manager);
+      assert.equal(inferred.packageJson?.packageManager?.source, manager === "bun" ? "bun lockfile" : lockfile);
+      const output = generateAgents(inferred);
+      assert.ok(output.includes(`\`${manager} install\``));
+      assert.ok(output.includes(`\`${build}\``));
+
+      const declared = manager === "yarn" ? "pnpm" : "yarn";
+      await writeFile(manifest, JSON.stringify({ ...pkg, packageManager: `${declared}@4.0.0` }));
+      const explicit = await inspectRepository(root);
+      assert.equal(explicit.packageJson?.packageManager?.source, "package.json packageManager");
+      const overridden = generateAgents(explicit);
+      assert.ok(overridden.includes(`\`${declared} install\``));
+      assert.ok(overridden.includes(`\`${declared} build\``));
+      assert.ok(!overridden.includes(`\`${build}\``));
+    });
+  }
 
   it("generates useful commands for Python repositories", async () => {
     const facts = await inspectRepository(pythonFixtureRoot);

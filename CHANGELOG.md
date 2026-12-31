@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- Command generation tests for npm, pnpm, Yarn and Bun lockfiles and explicit `packageManager` overrides.
+
 ## [0.1.1] - 2026-06-01
 
 ### Added
